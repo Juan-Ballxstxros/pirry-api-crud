@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pirry API · CRUD</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --txt:#1c2330; --mut:#6b7280; --bd:#e3e6ec; --pri:#d9480f; --pri-t:#fff; --ok:#2b8a3e; --err:#c92a2a; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#14171c; --card:#1d2128; --txt:#e8eaee; --mut:#9aa3b2; --bd:#2d333d; --pri:#f76707; --pri-t:#fff; --ok:#51cf66; --err:#ff6b6b; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--txt); }
+  header { padding:20px 24px 0; max-width:1100px; margin:0 auto; }
+  h1 { margin:0 0 4px; font-size:22px; }
+  header p { margin:0 0 16px; color:var(--mut); font-size:14px; }
+  nav { display:flex; gap:4px; border-bottom:1px solid var(--bd); }
+  nav button { background:none; border:none; padding:10px 16px; cursor:pointer; color:var(--mut); font-size:15px; border-bottom:2px solid transparent; }
+  nav button.on { color:var(--pri); border-color:var(--pri); font-weight:600; }
+  main { max-width:1100px; margin:0 auto; padding:20px 24px 60px; }
+  .bar { display:flex; gap:10px; align-items:center; margin-bottom:14px; flex-wrap:wrap; }
+  .bar .sp { flex:1; }
+  .btn { background:var(--pri); color:var(--pri-t); border:none; padding:8px 14px; border-radius:8px; cursor:pointer; font-size:14px; }
+  .btn.sec { background:transparent; color:var(--txt); border:1px solid var(--bd); }
+  .btn.dng { background:transparent; color:var(--err); border:1px solid var(--bd); }
+  .btn.sm { padding:4px 10px; font-size:13px; }
+  .btn:disabled { opacity:.4; cursor:default; }
+  select, input, textarea { font:inherit; padding:8px 10px; border:1px solid var(--bd); border-radius:8px; background:var(--card); color:var(--txt); width:100%; }
+  .bar select { width:auto; }
+  .card { background:var(--card); border:1px solid var(--bd); border-radius:12px; overflow:auto; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { padding:10px 14px; text-align:left; border-bottom:1px solid var(--bd); white-space:nowrap; }
+  th { color:var(--mut); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  tr:last-child td { border-bottom:none; }
+  td.act { text-align:right; display:flex; gap:6px; justify-content:flex-end; }
+  .empty { padding:30px; text-align:center; color:var(--mut); }
+  .tag { padding:2px 8px; border-radius:99px; font-size:12px; border:1px solid var(--bd); }
+  .tag.activo { color:var(--ok); } .tag.inactivo { color:var(--err); }
+  .pager { display:flex; gap:10px; align-items:center; justify-content:flex-end; margin-top:12px; color:var(--mut); font-size:14px; }
+  dialog { border:1px solid var(--bd); border-radius:14px; background:var(--card); color:var(--txt); padding:22px; width:min(440px,92vw); }
+  dialog::backdrop { background:rgba(0,0,0,.45); }
+  dialog h2 { margin:0 0 14px; font-size:18px; }
+  .f { margin-bottom:12px; } .f label { display:block; font-size:13px; color:var(--mut); margin-bottom:4px; }
+  .f.chk { display:flex; align-items:center; gap:8px; } .f.chk input { width:auto; } .f.chk label { margin:0; color:var(--txt); }
+  .acts { display:flex; gap:8px; justify-content:flex-end; margin-top:16px; }
+  #toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); padding:10px 18px; border-radius:10px; color:#fff; font-size:14px; display:none; max-width:90vw; z-index:10; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Pirry · Panel CRUD</h1>
+  <p>Categorías, productos y proveedores conectados a la API REST.</p>
+  <nav id="tabs"></nav>
+</header>
+<main>
+  <div class="bar">
+    <button class="btn" id="btnNuevo">+ Nuevo</button>
+    <span class="sp"></span>
+    <label id="lblFiltro" style="font-size:14px;color:var(--mut)">Estado:
+      <select id="filtro"><option value="">Todos</option><option value="activo">Activos</option><option value="inactivo">Inactivos</option></select>
+    </label>
+  </div>
+  <div class="card"><table><thead id="thead"></thead><tbody id="tbody"></tbody></table></div>
+  <div class="pager">
+    <span id="info"></span>
+    <button class="btn sec sm" id="prev">← Anterior</button>
+    <button class="btn sec sm" id="next">Siguiente →</button>
+  </div>
+</main>
+
+<dialog id="dlg">
+  <form id="form" method="dialog">
+    <h2 id="dlgTitle"></h2>
+    <div id="fields"></div>
+    <div class="acts">
+      <button type="button" class="btn sec" id="cancel">Cancelar</button>
+      <button type="submit" class="btn">Guardar</button>
+    </div>
+  </form>
+</dialog>
+<div id="toast"></div>
+
+<script>
+const SIZE = 8;
+const ESTADOS = ['activo', 'inactivo'];
+
+// Configuración de cada tabla: columnas de la grilla y campos del formulario
+const ENT = {
+  categorias: {
+    titulo: 'Categorías', singular: 'categoría', url: '/api/categorias', filtro: false,
+    cols: [['id','ID'], ['nombre','Nombre']],
+    campos: [{ k:'nombre', l:'Nombre', t:'text', req:true }]
+  },
+  productos: {
+    titulo: 'Productos', singular: 'producto', url: '/api/productos', filtro: true,
+    cols: [['id','ID'], ['nombre','Nombre'], ['precio','Precio'], ['categoriaNombre','Categoría'], ['disponible','Disponible'], ['estado','Estado']],
+    campos: [
+      { k:'nombre', l:'Nombre', t:'text', req:true },
+      { k:'descripcion', l:'Descripción', t:'textarea' },
+      { k:'precio', l:'Precio', t:'number', req:true },
+      { k:'imagen', l:'URL de imagen', t:'text' },
+      { k:'idCategoria', l:'Categoría', t:'categoria', req:true },
+      { k:'disponible', l:'Disponible', t:'check' },
+      { k:'estado', l:'Estado', t:'estado' }
+    ]
+  },
+  proveedores: {
+    titulo: 'Proveedores', singular: 'proveedor', url: '/api/proveedores', filtro: true,
+    cols: [['id','ID'], ['nombre','Nombre'], ['identificacion','Identificación'], ['telefono','Teléfono'], ['email','Email'], ['estado','Estado']],
+    campos: [
+      { k:'nombre', l:'Nombre', t:'text', req:true },
+      { k:'identificacion', l:'Identificación (NIT/CC)', t:'text', req:true },
+      { k:'telefono', l:'Teléfono', t:'text' },
+      { k:'direccion', l:'Dirección', t:'text' },
+      { k:'email', l:'Email', t:'email', req:true },
+      { k:'estado', l:'Estado', t:'estado' }
+    ]
+  }
+};
+
+let actual = 'categorias', pagina = 0, filas = [], meta = null, categorias = [], editando = null;
+const $ = id => document.getElementById(id);
+
+function toast(msg, ok = true) {
+  const t = $('toast');
+  t.textContent = msg; t.style.background = ok ? 'var(--ok)' : 'var(--err)'; t.style.display = 'block';
+  clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = 'none', 3500);
+}
+
+async function api(metodo, url, cuerpo) {
+  const r = await fetch(url, { method: metodo, headers: { 'Content-Type': 'application/json' }, body: cuerpo ? JSON.stringify(cuerpo) : undefined });
+  const j = await r.json().catch(() => null);
+  if (!r.ok) throw new Error((j && j.message) || ('Error ' + r.status));
+  return j;
+}
+
+function celda(k, v) {
+  const td = document.createElement('td');
+  if (k === 'estado' && v) { const s = document.createElement('span'); s.className = 'tag ' + v; s.textContent = v; td.appendChild(s); }
+  else if (typeof v === 'boolean') td.textContent = v ? 'Sí' : 'No';
+  else if (k === 'precio' && v != null) td.textContent = Number(v).toLocaleString('es-CO', { style:'currency', currency:'COP', maximumFractionDigits:0 });
+  else td.textContent = v == null ? '' : v;
+  return td;
+}
+
+async function cargar() {
+  const e = ENT[actual];
+  $('lblFiltro').style.display = e.filtro ? '' : 'none';
+  const q = new URLSearchParams({ page: pagina, size: SIZE });
+  if (e.filtro && $('filtro').value) q.set('estado', $('filtro').value);
+  try {
+    const j = await api('GET', e.url + '?' + q);
+    meta = j.data; filas = meta.content; pintar();
+  } catch (err) { toast(err.message, false); }
+}
+
+function pintar() {
+  const e = ENT[actual];
+  $('thead').innerHTML = '';
+  const hr = document.createElement('tr');
+  e.cols.forEach(c => { const th = document.createElement('th'); th.textContent = c[1]; hr.appendChild(th); });
+  hr.appendChild(document.createElement('th'));
+  $('thead').appendChild(hr);
+
+  const tb = $('tbody'); tb.innerHTML = '';
+  if (!filas.length) {
+    tb.innerHTML = '<tr><td class="empty" colspan="' + (e.cols.length + 1) + '">No hay registros.</td></tr>';
+  }
+  filas.forEach(f => {
+    const tr = document.createElement('tr');
+    e.cols.forEach(c => tr.appendChild(celda(c[0], f[c[0]])));
+    const td = document.createElement('td'); td.className = 'act';
+    const b1 = document.createElement('button'); b1.className = 'btn sec sm'; b1.textContent = 'Editar'; b1.onclick = () => abrir(f);
+    const b2 = document.createElement('button'); b2.className = 'btn dng sm'; b2.textContent = 'Eliminar'; b2.onclick = () => eliminar(f);
+    td.append(b1, b2); tr.appendChild(td); tb.appendChild(tr);
+  });
+  $('info').textContent = 'Página ' + (meta.page + 1) + ' de ' + Math.max(meta.totalPages, 1) + ' · ' + meta.totalElements + ' registros';
+  $('prev').disabled = meta.first; $('next').disabled = meta.last;
+}
+
+async function abrir(fila) {
+  const e = ENT[actual]; editando = fila || null;
+  if (e.campos.some(c => c.t === 'categoria')) {
+    try { categorias = (await api('GET', '/api/categorias?size=100')).data.content; } catch (err) { toast(err.message, false); return; }
+  }
+  $('dlgTitle').textContent = (fila ? 'Editar ' : 'Nuevo ') + e.singular;
+  const cont = $('fields'); cont.innerHTML = '';
+  e.campos.forEach(c => {
+    const w = document.createElement('div'); w.className = 'f' + (c.t === 'check' ? ' chk' : '');
+    const lab = document.createElement('label'); lab.textContent = c.l; lab.htmlFor = 'f_' + c.k;
+    let inp;
+    if (c.t === 'textarea') { inp = document.createElement('textarea'); inp.rows = 3; }
+    else if (c.t === 'categoria' || c.t === 'estado') {
+      inp = document.createElement('select');
+      const ops = c.t === 'estado' ? ESTADOS.map(s => [s, s]) : categorias.map(x => [x.id, x.nombre]);
+      ops.forEach(o => { const op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; inp.appendChild(op); });
+    } else {
+      inp = document.createElement('input');
+      inp.type = c.t === 'check' ? 'checkbox' : c.t;
+      if (c.t === 'number') inp.step = '0.01', inp.min = '0';
+    }
+    inp.id = 'f_' + c.k; inp.name = c.k; if (c.req && c.t !== 'check') inp.required = true;
+    const val = fila ? fila[c.k] : (c.t === 'check' ? true : c.t === 'estado' ? 'activo' : '');
+    if (c.t === 'check') inp.checked = !!val; else inp.value = val == null ? '' : val;
+    if (c.t === 'check') w.append(inp, lab); else w.append(lab, inp);
+    cont.appendChild(w);
+  });
+  $('dlg').showModal();
+}
+
+$('form').addEventListener('submit', async ev => {
+  ev.preventDefault();
+  const e = ENT[actual], body = {};
+  e.campos.forEach(c => {
+    const el = $('f_' + c.k);
+    if (c.t === 'check') body[c.k] = el.checked;
+    else if (c.t === 'number' || c.t === 'categoria') body[c.k] = el.value === '' ? null : Number(el.value);
+    else body[c.k] = el.value.trim() === '' ? null : el.value.trim();
+  });
+  try {
+    const j = editando ? await api('PUT', e.url + '/' + editando.id, body) : await api('POST', e.url, body);
+    $('dlg').close(); toast(j.message); cargar();
+  } catch (err) { toast(err.message, false); }
+});
+
+async function eliminar(f) {
+  const e = ENT[actual];
+  const aviso = actual === 'productos' ? ' (pasará a estado inactivo)' : '';
+  if (!confirm('¿Eliminar ' + e.singular + ' #' + f.id + '?' + aviso)) return;
+  try { const j = await api('DELETE', e.url + '/' + f.id); toast(j.message); cargar(); }
+  catch (err) { toast(err.message, false); }
+}
+
+function cambiarTab(k) {
+  actual = k; pagina = 0; $('filtro').value = '';
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.k === k));
+  cargar();
+}
+
+Object.keys(ENT).forEach(k => {
+  const b = document.createElement('button'); b.textContent = ENT[k].titulo; b.dataset.k = k; b.onclick = () => cambiarTab(k);
+  $('tabs').appendChild(b);
+});
+$('btnNuevo').onclick = () => abrir(null);
+$('cancel').onclick = () => $('dlg').close();
+$('prev').onclick = () => { pagina--; cargar(); };
+$('next').onclick = () => { pagina++; cargar(); };
+$('filtro').onchange = () => { pagina = 0; cargar(); };
+cambiarTab('categorias');
+</script>
+</body>
+</html>

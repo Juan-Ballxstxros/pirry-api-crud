@@ -1,0 +1,109 @@
+### Pruebas de la API desde VS Code (extensión "REST Client").
+### Con la API corriendo, haz clic en "Send Request" sobre cada petición.
+
+@base = http://localhost:8080/api
+
+######################## CATEGORÍAS ########################
+
+### Listar (paginado)
+GET {{base}}/categorias?page=0&size=10
+
+### Obtener por ID
+GET {{base}}/categorias/1
+
+### Crear
+POST {{base}}/categorias
+Content-Type: application/json
+
+{
+  "nombre": "Postres"
+}
+
+### Actualizar (cambia el 5 por el ID que te devolvió el POST)
+PUT {{base}}/categorias/5
+Content-Type: application/json
+
+{
+  "nombre": "Postres y helados"
+}
+
+### Eliminar (falla con 409 si la categoría tiene productos)
+DELETE {{base}}/categorias/5
+
+######################## PRODUCTOS ########################
+
+### Listar todos
+GET {{base}}/productos?page=0&size=10
+
+### Listar solo activos
+GET {{base}}/productos?estado=activo
+
+### Obtener por ID
+GET {{base}}/productos/1
+
+### Crear
+POST {{base}}/productos
+Content-Type: application/json
+
+{
+  "nombre": "Salchipapa Especial",
+  "descripcion": "Con huevo de codorniz y queso",
+  "precio": 22000,
+  "imagen": null,
+  "idCategoria": 1,
+  "disponible": true,
+  "estado": "activo"
+}
+
+### Actualizar (cambia el 14 por tu ID)
+PUT {{base}}/productos/14
+Content-Type: application/json
+
+{
+  "nombre": "Salchipapa Especial XL",
+  "descripcion": "Con huevo de codorniz y queso",
+  "precio": 26000,
+  "idCategoria": 1,
+  "disponible": true,
+  "estado": "activo"
+}
+
+### Eliminar (borrado lógico: queda en estado "inactivo")
+DELETE {{base}}/productos/14
+
+######################## PROVEEDORES ########################
+
+### Listar
+GET {{base}}/proveedores?page=0&size=10
+
+### Crear
+POST {{base}}/proveedores
+Content-Type: application/json
+
+{
+  "nombre": "Distribuidora La Esquina",
+  "identificacion": "900123456-7",
+  "telefono": "3001234567",
+  "direccion": "Calle 10 # 20-30",
+  "email": "ventas@laesquina.com",
+  "estado": "activo"
+}
+
+### Obtener por ID
+GET {{base}}/proveedores/1
+
+### Actualizar
+PUT {{base}}/proveedores/1
+Content-Type: application/json
+
+{
+  "nombre": "Distribuidora La Esquina SAS",
+  "identificacion": "900123456-7",
+  "telefono": "3001234567",
+  "direccion": "Calle 10 # 20-30",
+  "email": "ventas@laesquina.com",
+  "estado": "activo"
+}
+
+### Eliminar
+DELETE {{base}}/proveedores/1
